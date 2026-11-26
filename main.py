@@ -56,4 +56,4 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE):
 app = Application.builder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
 app.add_handler(MessageHandler(filters.VIDEO, handle_video))
-app.run_polling()
+app.run_poll
