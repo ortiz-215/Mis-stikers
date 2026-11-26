@@ -22,18 +22,36 @@ def keep_alive():
 threading.Thread(target=keep_alive, daemon=True).start()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Mándame un video y te lo corto en clips de 12 segundos")
+    await update.message.reply_text("Mándame un video y te lo convierto en stickers animados de 3 segundos 🔥")
 
 async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Recibido, lo estoy cortando...")
+    await update.message.reply_text("Recibido, lo estoy convirtiendo a stickers...")
     file = await update.message.video.get_file()
     await file.download_to_drive("input.mp4")
-    subprocess.run(["ffmpeg", "-i", "input.mp4", "-c", "copy", "-map", "0", "-segment_time", "12", "-f", "segment", "-reset_timestamps", "1", "clip%03d.mp4"], check=False)
+
+    # Corta en pedazos de 3 seg y los convierte a .webm 512x512 para sticker
+    subprocess.run([
+        "ffmpeg", "-y", "-i", "input.mp4",
+        "-vf", "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2,fps=30",
+        "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "30",
+        "-an",
+        "-segment_time", "3", "-f", "segment", "-reset_timestamps", "1",
+        "sticker%03d.webm"
+    ], check=False)
+
     for f in sorted(os.listdir(".")):
-        if f.startswith("clip") and f.endswith(".mp4"):
-            await update.message.reply_video(video=open(f, "rb"), caption=f"Clip {f}")
+        if f.startswith("sticker") and f.endswith(".webm"):
+            try:
+                await update.message.reply_sticker(sticker=open(f, "rb"))
+            except Exception:
+                # Si Telegram no lo acepta como sticker, lo manda como video para que lo guardes
+                await update.message.reply_document(document=open(f, "rb"), caption=f"Sticker {f} - guárdalo y súbelo a @Stickers")
             os.remove(f)
-    os.remove("input.mp4")
+
+    if os.path.exists("input.mp4"):
+        os.remove("input.mp4")
+
+    await update.message.reply_text("Listo ✅ Ya tienes tus stickers. Guárdalos y súbelos a @Stickers con /newvideo para crear tu pack.")
 
 app = Application.builder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
