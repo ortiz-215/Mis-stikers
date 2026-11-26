@@ -1,9 +1,25 @@
 import os
 import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
+
+# Mini servidor para que Render gratis no se queje de "No open ports"
+def keep_alive():
+    port = int(os.environ.get("PORT", 10000))
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"Bot vivo")
+        def log_message(self, *args):
+            pass
+    HTTPServer(("0.0.0.0", port), H).serve_forever()
+
+threading.Thread(target=keep_alive, daemon=True).start()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Mándame un video y te lo corto en clips de 12 segundos")
